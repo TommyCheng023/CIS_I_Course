@@ -65,4 +65,8 @@ def jacobian_RT(q, F_WT) -> np.ndarray:
 
     Hint: dF_T = F_WT^-1 dF_W F_WT. Work out what that does to alpha and epsilon.
     """
-    raise NotImplementedError("TODO: jacobian_RT")
+    J_W = jacobian_RW(q)
+    R_WT, p_WT = frame_Rp(F_WT)
+    angular_W = J_W[:3]
+    linear_at_tip_W = J_W[3:] - skew(p_WT) @ angular_W
+    return np.vstack((R_WT.T @ angular_W, R_WT.T @ linear_at_tip_W))
