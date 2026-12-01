@@ -23,7 +23,11 @@ def resolve_wrench_to_tool(zeta_W, F_WT) -> np.ndarray:
             F_WT   -- pose of the tool frame T relative to W
     output: zeta_T -- [tau_T, phi_T], the equivalent wrench at the origin of T, in T coordinates
     """
-    raise NotImplementedError("TODO: resolve_wrench_to_tool")
+    tau_W, force_W = np.asarray(zeta_W, dtype=float).reshape(2, 3)
+    R_WT = F_WT.R.matrix
+    p_WT = F_WT.p.vec.ravel()
+    tau_at_tip_W = tau_W - np.cross(p_WT, force_W)
+    return np.concatenate((R_WT.T @ tau_at_tip_W, R_WT.T @ force_W))
 
 
 def wrench_in_robot_frame(zeta_T, R_RT) -> np.ndarray:
@@ -32,4 +36,5 @@ def wrench_in_robot_frame(zeta_T, R_RT) -> np.ndarray:
     output: zeta_RT -- the same wrench expressed in robot coordinates
     (The handout writes R_RW here; with F_WT = [I, p] that is the same matrix.)
     """
-    raise NotImplementedError("TODO: wrench_in_robot_frame")
+    tau_T, force_T = np.asarray(zeta_T, dtype=float).reshape(2, 3)
+    return np.concatenate((R_RT @ tau_T, R_RT @ force_T))
