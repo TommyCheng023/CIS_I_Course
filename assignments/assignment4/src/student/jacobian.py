@@ -29,6 +29,7 @@ used and check the result (handout).
 import numpy as np
 
 from src.tools.frames import skew, frame_Rp
+from data_types.nominal_types import Rot
 
 
 def jacobian_RW(q) -> np.ndarray:
@@ -36,7 +37,25 @@ def jacobian_RW(q) -> np.ndarray:
     input:  q -- 6 joint values (mm, mm, mm, rad, rad, rad)
     output: 6x6 body Jacobian of F_RW(q), rows [alpha; epsilon]
     """
-    raise NotImplementedError("TODO: jacobian_RW")
+    q = np.asarray(q, dtype=float).reshape(6)
+    q4, q5, q6 = q[3:]
+
+    Rx = Rot("x", q4).matrix
+    Ry = Rot("y", q5).matrix
+    Rz = Rot("z", q6).matrix
+    Rxy = Rx @ Ry
+    R_RW = Rxy @ Rz
+    axes_R = np.column_stack((
+        [1.0, 0.0, 0.0],
+        Rx[:, 1],
+        Rxy[:, 2],
+    ))
+    lever_R = 100.0 * R_RW[:, 0]
+    J = np.zeros((6, 6))
+    J[3:, :3] = R_RW.T
+    J[:3, 3:] = R_RW.T @ axes_R
+    J[3:, 3:] = R_RW.T @ np.cross(axes_R.T, lever_R).T
+    return J
 
 
 def jacobian_RT(q, F_WT) -> np.ndarray:
