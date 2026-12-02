@@ -59,7 +59,25 @@ def plan_approach(robot, F_start: Frame, F_goal: Frame, q_start) -> ApproachPlan
         qdot = q'(s) sdot,     qddot = q'(s) sddot + q''(s) sdot^2.
     Sampling q(s) with inverse kinematics gives you q' and q''.
     """
-    
+    u_samples = np.linspace(0.0, 1.0, 201)
+    normalized_plan = ApproachPlan(F_start, F_goal, T=1.0)
+    q_samples = np.empty((u_samples.size, 6))
+    q_samples[0] = np.asarray(q_start, dtype=float).reshape(6)
+
+    for i, u in enumerate(u_samples[1:], start=1):
+        s = motion_fraction(u, normalized_plan)
+        pose = interpolate_pose(F_start, F_goal, s)
+        q_samples[i] = robot.tool_inv_kins(pose, seed=q_samples[i - 1])
+
+    dq_du = np.gradient(q_samples, u_samples, axis=0, edge_order=2)
+    d2q_du2 = np.gradient(dq_du, u_samples, axis=0, edge_order=2)
+    limit_fraction = 0.8
+    speed_limit = limit_fraction * robot.limits.qd_max
+    accel_limit = limit_fraction * robot.limits.qdd_max
+    T_velocity = np.max(np.abs(dq_du) / speed_limit)
+    T_acceleration = np.sqrt(np.max(np.abs(d2q_du2) / accel_limit))
+    T_required = max(robot.dt, T_velocity, T_acceleration)
+    return ApproachPlan(F_start, F_goal, T=float(np.ceil(T_required / robot.dt) * robot.dt))
 
 
 def motion_fraction(t: float, plan: ApproachPlan) -> float:
@@ -67,7 +85,12 @@ def motion_fraction(t: float, plan: ApproachPlan) -> float:
     input:  t -- time since the start of the move (s); plan -- from plan_approach
     output: s(t), from 0 (t <= 0) rising smoothly to exactly 1 (t >= plan.T)
     """
-    raise NotImplementedError("TODO: motion_fraction")
+    if t <= 0.0:
+        return 0.0
+    if t >= plan.T:
+        return 1.0
+    u = t / plan.T
+    return u**3 * (10.0 - 15.0 * u + 6.0 * u**2)
 
 
 def approach_step(state, F_RT: Frame, J_RT, F_target: Frame, limits, dt) -> np.ndarray:
