@@ -43,7 +43,10 @@ def interpolate_pose(F_start: Frame, F_goal: Frame, s: float) -> Frame:
             orientation a fraction s of the way around the single fixed rotation axis
             taking R_start to R_goal.  (tools.rot_log / rot_exp help.)
     """
-    raise NotImplementedError("TODO: interpolate_pose")
+    R_start, p_start = frame_Rp(F_start)
+    R_goal, p_goal = frame_Rp(F_goal)
+    rotation_vector = rot_log(R_goal @ R_start.T)
+    return make_frame(rot_exp(s * rotation_vector) @ R_start, p_start + s * (p_goal - p_start))
 
 
 def plan_approach(robot, F_start: Frame, F_goal: Frame, q_start) -> ApproachPlan:
@@ -56,7 +59,7 @@ def plan_approach(robot, F_start: Frame, F_goal: Frame, q_start) -> ApproachPlan
         qdot = q'(s) sdot,     qddot = q'(s) sddot + q''(s) sdot^2.
     Sampling q(s) with inverse kinematics gives you q' and q''.
     """
-    raise NotImplementedError("TODO: plan_approach")
+    
 
 
 def motion_fraction(t: float, plan: ApproachPlan) -> float:
