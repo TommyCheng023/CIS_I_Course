@@ -30,7 +30,23 @@ def joint_motion_bounds(q, qdot, limits, dt):
     Think about: what if these windows don't overlap? (lb must be <= ub.)
     A little margin below the exact limits avoids round-off tripping the robot's rc flags.
     """
-    raise NotImplementedError("TODO: joint_motion_bounds")
+    q = np.asarray(q, dtype=float)
+    qdot = np.asarray(qdot, dtype=float)
+    max_speed = limits.qd_max * (1.0 - 1e-10)
+    accel = limits.qdd_max * (1.0 - 1e-10)
+    max_dv = accel * dt
+    room_positive = np.maximum(limits.q_max - q, 0.0)
+    room_negative = np.maximum(q - limits.q_min, 0.0)
+    speed_positive = np.sqrt(max_dv**2 + 2.0 * accel * room_positive) - max_dv
+    speed_negative = np.sqrt(max_dv**2 + 2.0 * accel * room_negative) - max_dv
+
+    lower_v = np.maximum.reduce((-max_speed, -speed_negative, qdot - max_dv))
+    upper_v = np.minimum.reduce((max_speed, speed_positive, qdot + max_dv))
+
+    if np.any(lower_v > upper_v + 1e-12):
+        raise ValueError("No joint command satisfies the motion and braking bounds")
+
+    return lower_v * dt, np.maximum(upper_v, lower_v) * dt
 
 
 def structure_constraints(scene, p_R, J_p):
