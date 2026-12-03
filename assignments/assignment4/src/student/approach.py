@@ -107,8 +107,28 @@ def approach_step(state, F_RT: Frame, J_RT, F_target: Frame, limits, dt) -> np.n
     with eta_desired from tools.pose_error_body(F_RT, F_target). Think about how
     to weight rotation (radians) against translation (mm).
     """
-    raise NotImplementedError("TODO: approach_step")
+    #Note: adding weighting didn't change accuracy
+    eta_desired = pose_error_body(F_RT, F_target)
 
+    qdot = state.qdot
+    qdot_max = limits.qd_max
+    qddot_max = limits.qdd_max
+
+    lb_vel = -qdot_max * dt
+    ub_vel = qdot_max * dt
+
+    lb_accel = qdot * dt - qddot_max * dt * dt
+    ub_accel = qdot * dt + qddot_max * dt * dt
+
+    lb = np.maximum(lb_vel, lb_accel)
+    ub = np.minimum(ub_vel, ub_accel)
+
+    prob = LsqProblem(6)
+    prob.add_objective(J_RT, eta_desired, weight=1.0, name="approach")
+    prob.set_bounds(lb, ub)
+    res = prob.solve()
+    if res.success: dq = res.x
+    return dq
 
 # =====================================================================
 # PROVIDED -- the MoveToolTo loop from the handout. You should not need to
