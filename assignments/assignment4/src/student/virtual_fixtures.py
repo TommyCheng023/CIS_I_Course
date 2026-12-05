@@ -14,6 +14,8 @@ objective terms are put together in approach.py and cooperative.py.
 import numpy as np
 
 # TODO: your design parameters (minimum clearances, gains, ...) go here
+MINIMUM_CLEARANCE = 0.002
+CENTERING_GAIN = 5
 
 
 def joint_motion_bounds(q, qdot, limits, dt):
@@ -64,7 +66,29 @@ def structure_constraints(scene, p_R, J_p):
             fast the tip may use up the clearance it has.
             Return np.zeros((0, 6)), np.zeros(0) if no structure is in range.
     """
-    raise NotImplementedError("TODO: structure_constraints")
+    G_rows = []
+    h_values = []
+
+    for structure in scene.structures:
+        distance = float(structure.distance_at(p_R))
+
+        if distance > structure.d_range:
+            continue
+
+        gradient = np.asarray(
+            structure.gradient_at(p_R)
+        ).reshape(3)
+
+        G_row = -(gradient @ J_p)
+        h_value = distance - MINIMUM_CLEARANCE
+
+        G_rows.append(G_row)
+        h_values.append(h_value)
+
+    if not G_rows:
+        return np.zeros((0, 6)), np.zeros(0)
+
+    return np.vstack(G_rows), np.asarray(h_values)
 
 
 def centering_bias(scene, p_R) -> np.ndarray:
@@ -75,4 +99,11 @@ def centering_bias(scene, p_R) -> np.ndarray:
             the tube axis is the tube z axis). It is added to the hand force in
             the admittance law, so keep it well below phi_max or it will fight the user.
     """
-    raise NotImplementedError("TODO: centering_bias")
+    p_tube = scene.to_tube(p_R)
+    x = p_tube[0]
+    y = p_tube[1]
+    bias_tube = np.array([-CENTERING_GAIN*x, -CENTERING_GAIN*y, 0.0])
+    R_tube = scene.F_tube.R.matrix
+    center_bias = R_tube @ bias_tube
+
+    return center_bias

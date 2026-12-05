@@ -43,7 +43,12 @@ def desired_tip_motion(phi_R, p_R, scene, dt, phi_max: float = PHI_MAX) -> np.nd
             centering bias), times dt. Make sure the bias can't push the speed
             over the limit your gains impose.
     """
-    raise NotImplementedError("TODO: desired_tip_motion")
+    distances = scene.distances(p_R)
+    structures = scene.structures
+    kappa = kappa_combined(structures, distances, phi_max)
+    bias = centering_bias(scene, p_R)
+    dp_desired = kappa*(phi_R + bias)*dt
+    return dp_desired
 
 
 def cooperative_step(state, F_RT: Frame, J_RT, scene, dp_desired, limits, dt) -> np.ndarray:
@@ -62,8 +67,59 @@ def cooperative_step(state, F_RT: Frame, J_RT, scene, dp_desired, limits, dt) ->
     * structure_constraints() and joint_motion_bounds(),
     * a fallback if the solver reports failure (what is a safe command then?).
     """
-    raise NotImplementedError("TODO: cooperative_step")
+    R_RT, p_RT = frame_Rp(F_RT)
+    J_w = R_RT @ J_RT[:3, :]
+    J_p = R_RT @ J_RT[3:, :]
 
+    z_tool = R_RT[:, 2]
+    x, y, z = z_tool
+
+    skew_z = np.array([
+        [0, -z, y],
+        [z, 0, -x],
+        [-y, x, 0]
+    ])
+    J_z = -skew_z @ J_w
+
+    prob = LsqProblem(6)
+    prob.add_objective(J_p, dp_desired, weight=1.0, name="tip motion")
+    prob.add_objective(J_z[:2, :],-z_tool[:2],weight=50.0,name="tool axis vertical")
+    prob.add_objective(
+    np.eye(6),
+    np.zeros(6),
+    weight=1e-4,
+    name="regularize"
+)
+    G, h = structure_constraints(scene, p_RT, J_p)
+
+    for structure in scene.structures:
+        distance = float(structure.distance_at(p_RT))
+
+        if distance <= structure.d_safe:
+            gradient = np.asarray(
+            structure.gradient_at(p_RT)
+        ).reshape(3)
+
+            G_velocity = -(gradient @ J_p)
+            h_velocity = structure.v_safe * dt
+
+            G = np.vstack((G, G_velocity))
+            h = np.append(h, h_velocity)
+
+    if G.shape[0] > 0:
+        prob.add_inequality(G, h)
+
+    lb, ub = joint_motion_bounds(state.q, state.qdot, limits, dt)
+
+    prob.set_bounds(lb, ub)
+
+    print("dp finite:", np.all(np.isfinite(dp_desired)))
+
+    res = prob.solve()
+    if res.success: dq = res.x
+    else: dq = np.zeros(6)
+    return dq
+    
 
 # =====================================================================
 # PROVIDED -- the CooperativeControlMode loop from the handout. You should
