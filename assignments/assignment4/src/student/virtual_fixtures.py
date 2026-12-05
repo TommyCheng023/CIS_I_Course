@@ -17,7 +17,7 @@ import numpy as np
 MINIMUM_CLEARANCE = 0.002
 CENTERING_GAIN = 5
 PHI_MAX = 5.0
-BIAS_MAX = 0.2*PHI_MAX
+BIAS_MAX = 0.5*PHI_MAX
 
 
 def joint_motion_bounds(q, qdot, limits, dt):
