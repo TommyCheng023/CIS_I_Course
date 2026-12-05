@@ -70,7 +70,7 @@ def cooperative_step(state, F_RT: Frame, J_RT, scene, dp_desired, limits, dt) ->
     R_RT, p_RT = frame_Rp(F_RT)
     J_w = R_RT @ J_RT[:3, :]
     J_p = R_RT @ J_RT[3:, :]
-
+    
     z_tool = R_RT[:, 2]
     x, y, z = z_tool
 
@@ -113,11 +113,9 @@ def cooperative_step(state, F_RT: Frame, J_RT, scene, dp_desired, limits, dt) ->
 
     prob.set_bounds(lb, ub)
 
-    print("dp finite:", np.all(np.isfinite(dp_desired)))
-
     res = prob.solve()
     if res.success: dq = res.x
-    else: dq = np.zeros(6)
+    else: dq = np.clip(np.zeros(6), lb, ub)
     return dq
     
 

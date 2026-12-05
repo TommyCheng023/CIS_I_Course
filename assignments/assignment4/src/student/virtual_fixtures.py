@@ -16,6 +16,8 @@ import numpy as np
 # TODO: your design parameters (minimum clearances, gains, ...) go here
 MINIMUM_CLEARANCE = 0.002
 CENTERING_GAIN = 5
+PHI_MAX = 5.0
+BIAS_MAX = 0.2*PHI_MAX
 
 
 def joint_motion_bounds(q, qdot, limits, dt):
@@ -80,7 +82,7 @@ def structure_constraints(scene, p_R, J_p):
         ).reshape(3)
 
         G_row = -(gradient @ J_p)
-        h_value = distance - MINIMUM_CLEARANCE
+        h_value = max(distance - MINIMUM_CLEARANCE, 0.0)
 
         G_rows.append(G_row)
         h_values.append(h_value)
@@ -103,6 +105,8 @@ def centering_bias(scene, p_R) -> np.ndarray:
     x = p_tube[0]
     y = p_tube[1]
     bias_tube = np.array([-CENTERING_GAIN*x, -CENTERING_GAIN*y, 0.0])
+    n = np.linalg.norm(bias_tube)
+    if n > BIAS_MAX: bias_tube *= BIAS_MAX/n 
     R_tube = scene.F_tube.R.matrix
     center_bias = R_tube @ bias_tube
 
